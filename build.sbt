@@ -2,7 +2,7 @@ import org.typelevel.scalacoptions.ScalacOptions
 
 Global / onChangedBuildSource := ReloadOnSourceChanges
 
-ThisBuild / scalaVersion := "3.3.7"
+ThisBuild / scalaVersion := "3.10.1"
 ThisBuild / version      := "0.1.0-SNAPSHOT"
 
 ThisBuild / semanticdbEnabled := true
@@ -24,7 +24,7 @@ def GrpcProject(projectName: String) =
     .settings(compiler)
     .settings(
       libraryDependencies ++= Seq(
-        "ch.qos.logback"        % "logback-classic" % "1.5.32"                                % Runtime,
+        "ch.qos.logback"        % "logback-classic" % "1.6.8"                                 % Runtime,
         "com.thesamet.scalapb" %% "scalapb-runtime" % scalapb.compiler.Version.scalapbVersion % "protobuf"
       )
     )
@@ -37,8 +37,8 @@ lazy val http4sGrpc = GrpcProject("http4s-grpc")
       scalapb.gen(grpc = false) -> (Compile / sourceManaged).value / "scalapb"
     ),
     libraryDependencies ++= Seq(
-      "org.http4s" %% "http4s-ember-server" % "0.23.34",
-      "org.http4s" %% "http4s-ember-client" % "0.23.34"
+      "org.http4s" %% "http4s-ember-server" % "0.23.39",
+      "org.http4s" %% "http4s-ember-client" % "0.23.39"
     )
   )
 
@@ -47,8 +47,8 @@ lazy val fs2Grpc = GrpcProject("fs2-grpc")
   .settings(
     name := "fs2-grpc",
     libraryDependencies ++= Seq(
-      "io.grpc" % "grpc-netty-shaded" % scalapb.compiler.Version.grpcJavaVersion,
-      "io.grpc" % "grpc-services"     % scalapb.compiler.Version.grpcJavaVersion
+      "io.grpc" % "grpc-netty-shaded" % "1.86.0",
+      "io.grpc" % "grpc-services"     % "1.86.0"
     )
   )
 
