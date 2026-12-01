@@ -5,7 +5,7 @@ import cats.effect.syntax.all.*
 import fs2.grpc.syntax.all.*
 import io.github.bcarter97.greeter.GreeterFs2Grpc
 import io.grpc.netty.shaded.io.grpc.netty.NettyServerBuilder
-import io.grpc.protobuf.services.ProtoReflectionService
+import io.grpc.protobuf.services.ProtoReflectionServiceV1
 import io.grpc.{Server, ServerServiceDefinition}
 
 import java.net.InetSocketAddress
@@ -20,7 +20,7 @@ object Main extends IOApp.Simple {
 
   private def server[F[_] : Async](services: ServerServiceDefinition*): Resource[F, Server] =
     for {
-      reflectionService <- Async[F].delay(ProtoReflectionService.newInstance().bindService()).toResource
+      reflectionService <- Async[F].delay(ProtoReflectionServiceV1.newInstance().bindService()).toResource
       server            <- NettyServerBuilder
                              .forAddress(InetSocketAddress("localhost", 4770))
                              .addServices((reflectionService +: services).asJava)
