@@ -1,5 +1,6 @@
 package io.github.bcarter97.http4sgrpc.reflection
 
+import cats.MonadThrow
 import cats.effect.Temporal
 import cats.syntax.all.*
 import com.google.protobuf.ByteString
@@ -11,32 +12,35 @@ import org.http4s.grpc.GrpcStatusCode
 import org.http4s.{Headers, HttpRoutes}
 import scalapb.GeneratedFileObject
 
-/** gRPC server reflection (v1) for http4s-grpc services, so tools like grpcurl work without the .proto files.
-  *
-  * The reflection service describes itself too, matching grpc-java's `ProtoReflectionService`.
+/** @see
+  *   https://github.com/grpc/grpc-java/blob/master/services/src/main/java/io/grpc/protobuf/services/ProtoReflectionServiceV1.java
   */
 object ReflectionServer {
 
-  def apply[F[_]](files: GeneratedFileObject*): ServerReflection[F] = {
-    val index = ReflectionIndex(ReflectionProto :: files.toList)
+  def apply[F[_] : MonadThrow](files: GeneratedFileObject*): F[ServerReflection[F]] =
+    ReflectionIndex(ReflectionProto :: files.toList)
+      .liftTo[F]
+      .map(index =>
+        new ServerReflection[F] {
+          override def serverReflectionInfo(
+              requests: Stream[F, ServerReflectionRequest],
+              ctx: Headers
+          ): Stream[F, ServerReflectionResponse] =
+            requests.map(request =>
+              ServerReflectionResponse(
+                validHost = request.host,
+                originalRequest = request.some,
+                messageResponse = respond(index, request.messageRequest)
+              )
+            )
+        }
+      )
 
-    new ServerReflection[F] {
-      override def serverReflectionInfo(
-          requests: Stream[F, ServerReflectionRequest],
-          ctx: Headers
-      ): Stream[F, ServerReflectionResponse] =
-        requests.map(request =>
-          ServerReflectionResponse(
-            validHost = request.host,
-            originalRequest = request.some,
-            messageResponse = respond(index, request.messageRequest)
-          )
-        )
-    }
-  }
+  def routes[F[_] : Temporal](files: GeneratedFileObject*): F[HttpRoutes[F]] =
+    ReflectionServer[F](files*).map(ServerReflection.toRoutes(_))
 
-  def routes[F[_] : Temporal](files: GeneratedFileObject*): HttpRoutes[F] =
-    ServerReflection.toRoutes(ReflectionServer[F](files*))
+  def withReflection[F[_] : Temporal](services: GrpcService[F]*): F[HttpRoutes[F]] =
+    routes[F](services.map(_.proto)*).map(services.foldLeft(_)(_ <+> _.routes))
 
   private def respond(index: ReflectionIndex, request: MessageRequest): MessageResponse =
     request match {
@@ -45,8 +49,16 @@ object ReflectionServer {
       case MessageRequest.FileContainingSymbol(symbol)   =>
         descriptors(index.fileContainingSymbol(symbol), s"Symbol not found: $symbol")
       case MessageRequest.FileContainingExtension(ext)   =>
-        error(GrpcStatusCode.NotFound, s"Extension not found: ${ext.containingType}(${ext.extensionNumber})")
-      case MessageRequest.AllExtensionNumbersOfType(tpe) => error(GrpcStatusCode.NotFound, s"Type not found: $tpe")
+        descriptors(
+          index.fileContainingExtension(ext.containingType, ext.extensionNumber),
+          s"Extension not found: ${ext.containingType}(${ext.extensionNumber})"
+        )
+      case MessageRequest.AllExtensionNumbersOfType(tpe) =>
+        index
+          .extensionNumbers(tpe)
+          .fold(error(GrpcStatusCode.NotFound, s"Type not found: $tpe"))(numbers =>
+            MessageResponse.AllExtensionNumbersResponse(ExtensionNumberResponse(tpe, numbers))
+          )
       case MessageRequest.Empty                          => error(GrpcStatusCode.Unimplemented, "No message_request set")
     }
 
