@@ -25,13 +25,8 @@ grpcurl -plaintext \
 sbt "http4s-grpc/run"
 ```
 
-> [!NOTE]
->
-> No reflection, needs proto path
-
 ```text
 grpcurl -plaintext \
-  -proto protobuf/greeter.proto \
   -d '{"name": "world"}' \
   localhost:4770 \
   io.github.bcarter97.Greeter/SayHello
@@ -39,6 +34,6 @@ grpcurl -plaintext \
 
 ### TODO
 
-- [ ] Reflection
+- [x] Reflection
 - [ ] sbt protoc settings (e.g. flatpackage)
 - [ ] Interceptors
